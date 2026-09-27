@@ -387,11 +387,15 @@ bool rebuildSwapchain(uint32_t width, uint32_t height) {
 Context context;
 
 bool initialize(GLFWwindow* const window) {
-	vkb::InstanceBuilder ib;
+	vkb::InstanceBuilder ib(vkGetInstanceProcAddr);
 
 	auto ibr = ib.require_api_version(VK_MAKE_VERSION(1, 1, 0))
 				 .request_validation_layers()
 				 .build();
+	if (!ibr) {
+		std::cerr << "Failed to create Vulkan instance: " << ibr.error().message() << '\n';
+		return false;
+	}
 
 	auto vkb_instance = ibr.value();
 	vk_instance = vkb_instance.instance;
@@ -462,8 +466,13 @@ bool initialize(GLFWwindow* const window) {
 	}
 
 	vkb::SwapchainBuilder sb(vkb_device);
+	int framebuffer_width = 0, framebuffer_height = 0;
+	glfwGetFramebufferSize(window, &framebuffer_width, &framebuffer_height);
+	vk_swapchain_resize_width = static_cast<uint32_t>(framebuffer_width);
+	vk_swapchain_resize_height = static_cast<uint32_t>(framebuffer_height);
 
 	auto sb_result = sb.use_default_format_selection()
+					   .set_desired_extent(vk_swapchain_resize_width, vk_swapchain_resize_height)
 					   .set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR)
 					   .use_default_image_usage_flags()
 					   .build();
@@ -786,8 +795,8 @@ void submitAndPresent() {
 	    result == VK_SUBOPTIMAL_KHR ||
 	    vk_swapchain_resize_require) {
 		rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height);
-	} else {
-		std::cerr << "Failed to present Vulkan swapchain image\n";
+	} else if (result != VK_SUCCESS) {
+		std::cerr << "Failed to present Vulkan swapchain image: " << result << '\n';
 	}
 }
 

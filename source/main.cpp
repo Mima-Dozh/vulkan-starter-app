@@ -2,6 +2,7 @@
 #include <climits>
 
 #include <iostream>
+#include <vulkan/vulkan.h>
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -25,6 +26,9 @@ GLFWwindow* glfw_window;
 
 int main() {
 	int status = EXIT_SUCCESS;
+
+	// Use the Vulkan loader linked by CMake, including Homebrew installations.
+	glfwInitVulkanLoader(vkGetInstanceProcAddr);
 
 	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW\n";
@@ -99,5 +103,5 @@ err_imgui_init:
 err_null_window:
 	glfwTerminate();
 
-	return 0;
+	return status;
 }
