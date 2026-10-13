@@ -2,6 +2,8 @@
 
 #include <iostream>
 #include <vector>
+#include <stdexcept>
+#include <string>
 
 #include <vulkan/vulkan.h>
 
@@ -24,6 +26,11 @@
 namespace graphics::internal {
 
 namespace {
+
+void check_result(VkResult result,const char* operation) {
+    if(result!=VK_SUCCESS)
+        throw std::runtime_error(std::string(operation)+": VkResult "+std::to_string(result));
+}
 
 VkInstance vk_instance;
 uint32_t vk_api_version;
@@ -218,14 +225,14 @@ bool initializeImGUI() {
 }
 
 void drawImGUI() {
-	vkResetCommandBuffer(vk_imgui_command_buffer, 0);
+	check_result(vkResetCommandBuffer(vk_imgui_command_buffer, 0),"Reset UI command buffer");
 
 	const VkCommandBufferBeginInfo command_buffer_begin = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
 		.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
 	};
 
-	vkBeginCommandBuffer(vk_imgui_command_buffer, &command_buffer_begin);
+	check_result(vkBeginCommandBuffer(vk_imgui_command_buffer, &command_buffer_begin),"Begin UI command buffer");
 
 	const VkRenderPassBeginInfo render_pass_begin = {
 		.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
@@ -240,11 +247,11 @@ void drawImGUI() {
 
 	vkCmdEndRenderPass(vk_imgui_command_buffer);
 
-	vkEndCommandBuffer(vk_imgui_command_buffer);
+	check_result(vkEndCommandBuffer(vk_imgui_command_buffer),"End UI command buffer");
 }
 
 bool rebuildSwapchain(uint32_t width, uint32_t height) {
-	vkQueueWaitIdle(context.graphics_queue);
+	check_result(vkQueueWaitIdle(context.graphics_queue),"Wait before swapchain rebuild");
 
 	vkb::SwapchainBuilder sb(context.physical_device, context.device, vk_surface,
 	                         context.graphics_queue_index, context.graphics_queue_index);
@@ -257,30 +264,44 @@ bool rebuildSwapchain(uint32_t width, uint32_t height) {
 					   .build();
 	if (!sb_result) {
 		std::cerr << sb_result.error().message() << '\n';
+        return false;
 	}
 
 	auto vkb_swapchain = sb_result.value();
 
-	for (size_t i = 0, n = vk_swapchain_image_views.size(); i < n; ++i) {
-		vkDestroyFramebuffer(context.device, vk_imgui_framebuffers[i], nullptr);
-		vkDestroyFramebuffer(context.device, vk_framebuffers[i], nullptr);
-		vkDestroyImageView(context.device, vk_swapchain_image_views[i], nullptr);
-	}
+    auto images_result=vkb_swapchain.get_images();
+    if(!images_result) {
+        vkDestroySwapchainKHR(context.device,vkb_swapchain.swapchain,nullptr);
+        return false;
+    }
+    auto views_result=vkb_swapchain.get_image_views();
+    if(!views_result) {
+        vkDestroySwapchainKHR(context.device,vkb_swapchain.swapchain,nullptr);
+        return false;
+    }
 
-	vkDestroySwapchainKHR(context.device, vk_swapchain, nullptr);
+    for(auto framebuffer:vk_imgui_framebuffers)
+        vkDestroyFramebuffer(context.device,framebuffer,nullptr);
+    for(auto framebuffer:vk_framebuffers)
+        vkDestroyFramebuffer(context.device,framebuffer,nullptr);
+    for(auto view:vk_swapchain_image_views)
+        vkDestroyImageView(context.device,view,nullptr);
+    vkDestroySwapchainKHR(context.device,vk_swapchain,nullptr);
 
-	vk_swapchain = vkb_swapchain.swapchain;
-	context.swapchain_format = vkb_swapchain.image_format;
-	context.swapchain_extent = vkb_swapchain.extent;
+    vk_swapchain=vkb_swapchain.swapchain;
+    context.swapchain_format=vkb_swapchain.image_format;
+    context.swapchain_extent=vkb_swapchain.extent;
+    vk_swapchain_images=std::move(images_result.value());
+    vk_swapchain_image_views=std::move(views_result.value());
+    // Null entries allow shutdown() to clean up a partially rebuilt swapchain.
+    vk_framebuffers.assign(vk_swapchain_images.size(),VK_NULL_HANDLE);
+    vk_imgui_framebuffers.assign(vk_swapchain_images.size(),VK_NULL_HANDLE);
 
-	auto swapchain_images = vkb_swapchain.get_images().value();
-	auto swapchain_image_views = vkb_swapchain.get_image_views().value();
-
-	vk_swapchain_images = std::move(swapchain_images);
-	vk_swapchain_image_views = std::move(swapchain_image_views);
-
-	vkDestroyImageView(context.device, vk_image_view_depth_buffer, nullptr);
-	vmaDestroyImage(context.allocator, vk_image_depth_buffer, vma_allocation_depth_buffer);
+    vkDestroyImageView(context.device,vk_image_view_depth_buffer,nullptr);
+    vk_image_view_depth_buffer=VK_NULL_HANDLE;
+    vmaDestroyImage(context.allocator,vk_image_depth_buffer,vma_allocation_depth_buffer);
+    vk_image_depth_buffer=VK_NULL_HANDLE;
+    vma_allocation_depth_buffer=nullptr;
 
 	const VkImageCreateInfo depth_buffer = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -376,6 +397,15 @@ bool rebuildSwapchain(uint32_t width, uint32_t height) {
 			return false;
 		}
 	}
+
+    for(auto semaphore:vk_semaphores_image_finished)
+        vkDestroySemaphore(context.device,semaphore,nullptr);
+    vk_semaphores_image_finished.assign(swapchain_images_count,VK_NULL_HANDLE);
+    const VkSemaphoreCreateInfo semaphore_info{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    for(auto& semaphore:vk_semaphores_image_finished) {
+        if(vkCreateSemaphore(context.device,&semaphore_info,nullptr,&semaphore)!=VK_SUCCESS)
+            return false;
+    }
 
 	vk_swapchain_resize_require = false;
 
@@ -691,12 +721,12 @@ void shutdown() {
 	vkDestroyCommandPool(context.device, vk_command_pool, nullptr);
 
 	vkDestroyFence(context.device, vk_fence_frame_in_flight, nullptr);
-	for (size_t i = 0, n = vk_swapchain_images.size(); i < n; ++i) {
+	for (size_t i = 0, n = vk_semaphores_image_finished.size(); i < n; ++i) {
 		vkDestroySemaphore(context.device, vk_semaphores_image_finished[i], nullptr);
 	}
 	vkDestroySemaphore(context.device, vk_semaphore_image_available, nullptr);
 
-	for (size_t i = 0, n = vk_swapchain_images.size(); i < n; ++i) {
+	for (size_t i = 0, n = vk_framebuffers.size(); i < n; ++i) {
 		vkDestroyFramebuffer(context.device, vk_framebuffers[i], nullptr);
 	}
 	vkDestroyRenderPass(context.device, context.render_pass, nullptr);
@@ -704,7 +734,7 @@ void shutdown() {
 	vkDestroyImageView(context.device, vk_image_view_depth_buffer, nullptr);
 	vmaDestroyImage(context.allocator, vk_image_depth_buffer, vma_allocation_depth_buffer);
 
-	for (size_t i = 0, n = vk_swapchain_images.size(); i < n; ++i) {
+	for (size_t i = 0, n = vk_swapchain_image_views.size(); i < n; ++i) {
 		vkDestroyImageView(context.device, vk_swapchain_image_views[i], nullptr);
 	}
 	vkDestroySwapchainKHR(context.device, vk_swapchain, nullptr);
@@ -729,7 +759,7 @@ void resize(uint32_t width, uint32_t height) {
 }
 
 FrameData prepare() {
-	vkWaitForFences(context.device, 1, &vk_fence_frame_in_flight, VK_TRUE, UINT64_MAX);
+	check_result(vkWaitForFences(context.device, 1, &vk_fence_frame_in_flight, VK_TRUE, UINT64_MAX),"Wait for frame");
 
 retry_acquire:
 	switch (vkAcquireNextImageKHR(context.device, vk_swapchain, UINT64_MAX,
@@ -739,11 +769,12 @@ retry_acquire:
 		break;
 
 	case VK_ERROR_OUT_OF_DATE_KHR:
-		rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height);
+		if(!rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height))
+            throw std::runtime_error("Failed to rebuild swapchain");
 		goto retry_acquire;
 
 	case VK_SUBOPTIMAL_KHR:
-		std::cerr << "Swapchain is suboptimal for rendering!\n";
+		vk_swapchain_resize_require=true;
 		break;
 
 	default:
@@ -751,7 +782,7 @@ retry_acquire:
 		return {};
 	}
 
-	vkResetFences(context.device, 1, &vk_fence_frame_in_flight);
+	check_result(vkResetFences(context.device, 1, &vk_fence_frame_in_flight),"Reset frame fence");
 
 	return {
 		.framebuffer = vk_framebuffers[vk_swapchain_current_image],
@@ -779,7 +810,7 @@ void submitAndPresent() {
 		.pSignalSemaphores = &vk_semaphores_image_finished[vk_swapchain_current_image],
 	};
 
-	vkQueueSubmit(context.graphics_queue, 1, &submit, vk_fence_frame_in_flight);
+	check_result(vkQueueSubmit(context.graphics_queue, 1, &submit, vk_fence_frame_in_flight),"Submit frame");
 
 	const VkPresentInfoKHR present = {
 		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
@@ -791,12 +822,13 @@ void submitAndPresent() {
 	};
 
 	VkResult result = vkQueuePresentKHR(context.graphics_queue, &present);
+    if(result!=VK_SUCCESS && result!=VK_ERROR_OUT_OF_DATE_KHR && result!=VK_SUBOPTIMAL_KHR)
+        check_result(result,"Present frame");
 	if (result == VK_ERROR_OUT_OF_DATE_KHR ||
 	    result == VK_SUBOPTIMAL_KHR ||
 	    vk_swapchain_resize_require) {
-		rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height);
-	} else if (result != VK_SUCCESS) {
-		std::cerr << "Failed to present Vulkan swapchain image: " << result << '\n';
+		if(!rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height))
+            throw std::runtime_error("Failed to rebuild swapchain");
 	}
 }
 

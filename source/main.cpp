@@ -2,6 +2,7 @@
 #include <climits>
 
 #include <iostream>
+#include <stdexcept>
 #include <vulkan/vulkan.h>
 
 #define GLFW_INCLUDE_NONE
@@ -76,19 +77,29 @@ int main() {
 		goto err_application_init;
 	}
 
-	while (!glfwWindowShouldClose(glfw_window)) {
-		const double time = glfwGetTime();
+	try {
+		while (!glfwWindowShouldClose(glfw_window)) {
+			const double time = glfwGetTime();
 
-		glfwPollEvents();
-		ImGui_ImplGlfw_NewFrame();
+			glfwPollEvents();
+			int width=0,height=0;
+			glfwGetFramebufferSize(glfw_window,&width,&height);
+			if(width==0 || height==0) { glfwWaitEvents(); continue; }
+			ImGui_ImplGlfw_NewFrame();
 
-		ImGui::NewFrame();
-		application::update(time);
-		ImGui::Render();
+			ImGui::NewFrame();
+			application::update(time);
+			ImGui::Render();
 
-		graphics::internal::FrameData fd = graphics::internal::prepare();
-		application::render(fd);
-		graphics::internal::submitAndPresent();
+			graphics::internal::FrameData fd = graphics::internal::prepare();
+			if(!fd.command_buffer || !fd.framebuffer)
+				throw std::runtime_error("Failed to prepare frame");
+			application::render(fd);
+			graphics::internal::submitAndPresent();
+		}
+	} catch(const std::exception& error) {
+		std::cerr<<"Rendering failed: "<<error.what()<<'\n';
+		status=EXIT_FAILURE;
 	}
 
 	application::shutdown();

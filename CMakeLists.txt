@@ -2,8 +2,18 @@ cmake_minimum_required(VERSION 3.20)
 include(FetchContent)
 
 project(vulkan-starter-app LANGUAGES C CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(${PROJECT_NAME} source/main.cpp source/graphics_internal.cpp source/application.cpp)
+add_executable(${PROJECT_NAME}
+    source/main.cpp
+    source/graphics_internal.cpp
+    source/application.cpp
+    source/vec3.cpp
+    source/mat4.cpp
+    source/vertex.cpp
+    source/state.cpp
+    source/buffer.cpp
+)
 
 if(LINUX)
 	target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
@@ -80,32 +90,45 @@ target_sources(${PROJECT_NAME} PRIVATE
 	${imgui_SOURCE_DIR}/imgui_demo.cpp
 )
 
-# Compile shaders
-find_program(GLSLC_FOUND glslc)
-if(GLSLC_FOUND)
-	set(_SHADER_BINARIES)
+# Compile GLSL into the build directory and rebuild when a shader changes.
+find_program(GLSLC_EXECUTABLE NAMES glslc HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
+set(SHADER_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+set(SHADER_BINARIES)
+foreach(SHADER scene.vert scene.frag)
+    set(SHADER_BINARY "${SHADER_DIRECTORY}/${SHADER}.spv")
+    add_custom_command(
+        OUTPUT "${SHADER_BINARY}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${SHADER_DIRECTORY}"
+        COMMAND "${GLSLC_EXECUTABLE}" --target-env=vulkan1.1
+                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}" -o "${SHADER_BINARY}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}"
+        COMMENT "Compiling ${SHADER}"
+        VERBATIM
+    )
+    list(APPEND SHADER_BINARIES "${SHADER_BINARY}")
+endforeach()
+add_custom_target(shaders DEPENDS ${SHADER_BINARIES})
+add_dependencies(${PROJECT_NAME} shaders)
+target_compile_definitions(${PROJECT_NAME} PRIVATE CG_SHADER_DIR="${SHADER_DIRECTORY}")
 
-	macro(compile_shader SHADER_FILE)
-		set(SHADER_SOURCE ${CMAKE_SOURCE_DIR}/shaders/${SHADER_FILE})
-		set(SHADER_BINARY ${SHADER_FILE}.spv)
-		set(SHADER_BINARY_PATH ${CMAKE_SOURCE_DIR}/shaders/${SHADER_BINARY})
-
-		add_custom_command(
-			OUTPUT ${SHADER_BINARY_PATH}
-			COMMAND glslc ${SHADER_SOURCE} -o ${SHADER_BINARY_PATH}
-			DEPENDS ${SHADER_SOURCE}
-			COMMENT "Compiling ${SHADER_FILE} shader"
-		)
-
-		list(APPEND _SHADER_BINARIES ${SHADER_BINARY_PATH})
-	endmacro()
-
-	# To compile shader file, use compile_shader function with a file name
-	# of a shader inside shaders directory. See example below:
-
-	# compile_shader(example.vert)
-	# compile_shader(example.frag)
-
-	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
-	add_dependencies(${PROJECT_NAME} shaders)
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(animation_continuity_test
+        tests/animation_continuity.cpp
+        source/state.cpp
+        source/mat4.cpp
+        source/vec3.cpp
+    )
+    target_include_directories(animation_continuity_test PRIVATE source)
+    target_compile_features(animation_continuity_test PRIVATE cxx_std_20)
+    add_test(NAME animation_continuity COMMAND animation_continuity_test)
+    add_executable(buffer_failure_test tests/buffer_failure.cpp source/buffer.cpp)
+    target_include_directories(buffer_failure_test PRIVATE source)
+    target_compile_features(buffer_failure_test PRIVATE cxx_std_20)
+    target_link_libraries(buffer_failure_test PRIVATE Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator)
+    add_test(NAME buffer_failure COMMAND buffer_failure_test)
+    add_executable(edge_angle_test tests/edge_angle.cpp source/state.cpp source/mat4.cpp source/vec3.cpp)
+    target_include_directories(edge_angle_test PRIVATE source)
+    target_compile_features(edge_angle_test PRIVATE cxx_std_20)
+    add_test(NAME edge_angle COMMAND edge_angle_test)
 endif()
