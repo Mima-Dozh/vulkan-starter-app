@@ -1,66 +1,155 @@
-# 🌋 Vulkan Starter App
+# Лабораторная 2: камера и освещение
 
-## Getting started
+Продолжение первой лабораторной: параллелепипед, вариант 3. C++20, Vulkan,
+GLFW и Dear ImGui. Выполнены базовое задание и четыре дополнительных пункта
+из `Lab #2 Camera and Lighting.pdf`.
 
-You need C++ compiler, Vulkan SDK and CMake installed before you can build this project.
+## Сборка и запуск
 
-This project uses C++20 standard and thus requires either of those compilers:
-- GCC 10.X
-- Clang 10
-- Microsoft Visual Studio 2019
+На текущем Mac зависимости уже настроены в `build-macos`:
 
-This is officially tested on *Windows* and *GNU/Linux platforms*, no *macOS* support yet.
-If you have a working macOS solution of this code, consider submitting a PR so others
-can build this example code without a hassle!
-
-<ins>**1. Downloading the repository**</ins>
-
-Start by cloning the repository with `git clone --depth 1 https://github.com/vladeemerr/vulkan-starter-app`
-
-This repository does not contain any submodules, it utilizes CMake's `FetchContent` feature instead.
-
-<ins>**2. Configuring the project**</ins>
-
-Run either one of the CMake lines to download dependencies and configure the project:
-
-```bash
-cmake --preset debug       # for GNU/Linux (GCC/Clang)
-cmake --preset msvc-debug  # for Windows (Visual Studio 2019)
-cmake --preset mingw-debug # for Windows (MinGW)
+```sh
+cd /Users/dima-mozhaev/Documents/vulkan-starter-app
+cmake --build build-macos --parallel
+ctest --test-dir build-macos --output-on-failure
+./build-macos/vulkan-starter-app
 ```
 
-If you wish to build in `release` mode, change `debug` to `release`.
+Для новой сборки нужны компилятор C++20, CMake 3.20+, Vulkan SDK / загрузчик
+Vulkan и `glslc`; на macOS также MoltenVK. GLFW, ImGui, vk-bootstrap и VMA
+загружаются CMake FetchContent. Первая конфигурация требует доступа к сети.
 
-If changes are made (added/removed files), or if you want to regenerate project files, rerun the command above.
-
-<ins>**3. Building**</ins>
-
-To build the project, use the line below. You are most likely using `debug` preset, so
-the directory that will eventually contain your build files is named `build-debug`.
-
-Likewise for `release` that directory will be named `build-release`
-
-Run one those commands, depending on which preset you chose:
-
-```bash
-cmake --build build-debug --parallel # for debug
-cmake --build build-release --parallel # for release
+```sh
+cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug --parallel
+ctest --test-dir build-debug --output-on-failure
+./build-debug/vulkan-starter-app
 ```
 
-### Running
+Для Visual Studio добавьте `--config Debug` к сборке и `-C Debug` к CTest;
+исполняемый файл будет в подкаталоге `Debug`. Шейдеры автоматически собираются
+в SPIR-V. Их путь задаётся при сборке, рабочий каталог при запуске произвольный.
 
-`build-*` directory will contain the executable in one of the subdirectories after successful build.
+## Управление
 
-For `msvc-{debug|release}` builds output subdirectory is set to `Debug` or `Release` respectively.
-For other configurations output subdirectory is set to `vulkan-starter-app`.
+Левая панель прокручивается колёсиком. Разделы трансформации и анимации
+можно раскрыть нажатием на заголовок. Над сценой: перетаскивание левой кнопкой
+вращает камеру, колёсико меняет расстояние, пробел запускает/останавливает
+анимацию объектов.
 
-**Make sure your working directory is set to the project root!**
-Project root is where this README file resides. Otherwise, the
-code responsible for loading shaders or other resources from files will fail,
-because relative paths are used.
+- **Camera:** мировая позиция камеры, yaw/pitch/roll, расстояние до центра
+  вращения, перспектива/ортографическая проекция и угол обзора FOV.
+  Изменение позиции переносит камеру вместе с центром вращения, сохраняя направление.
+- **Objects & transform:** кнопка `Add parallelepiped` добавляет объекты без фиксированного
+  лимита количества; `Selected object` выбирает объект, `Delete selected` удаляет его.
+  Можно удалить все объекты и затем добавить новые; анимация оставшихся не скачет. Буферы и дескрипторы растут
+  автоматически, доступное количество ограничено памятью и возможностями GPU. Позиция, поворот,
+  неравномерный масштаб и наклоны рёбер из первой лабораторной.
+- **Animation:** запуск, перемотка и параметры движения.
+- **Material:** альбедо, цвет блика и степень shininess отдельно для каждого
+  выбранного объекта. Процедурные цвета вершин можно включить дополнительно.
+- **Lighting:** цвет и интенсивность ambient, направленный источник,
+  добавление и удаление точечных источников и прожекторов. Раскройте
+  `Point N` / `Spot N`, чтобы менять параметры или удалить источник.
+- **Rotation (deg)** в `Lighting → Spot N`: поворот прожектора вокруг осей X/Y/Z
+  относительно заданного `Direction`. Позиция остаётся фиксированной; свет и конус
+  поворачиваются вместе. **Reset rotation** сбрасывает углы.
+- У прожектора независимо меняются позиция, направление, цвет, интенсивность,
+  внутренний и внешний полууглы конуса в градусах. Внутренний угол не больше
+  внешнего. Равные углы дают резкую границу без деления на ноль.
+- **Show light markers / Show spotlight cones:** показ кубиков источников
+  и белых конусов с осевой линией. **Lit floor:** освещаемый пол.
+- **Directional only:** базовое задание с единственным направленным источником.
+  **Lighting demo:** восстановление сцены с точечным светом и прожектором.
+  **Reset scene:** сброс всей сцены.
 
-### Compiling shaders
+Нулевое направление источника трактуется как (0,-1,0), чтобы исключить NaN.
+Камера ограничена по pitch до ±80°, чтобы направление взгляда не совпадало с up.
 
-`CMakeLists.txt` has a build recipe for compiling shader files
-along with an application. Look for a comment in this file to see
-how to compile your shaders.
+## Соответствие требованиям
+
+| Требование | Реализация |
+| --- | --- |
+| Объект предыдущей работы | Параллелепипеды варианта 3, сохранены наклон, масштаб, анимация и проекции |
+| Процедурные нормали | `source/vertex.cpp`: векторное произведение рёбер каждого треугольника |
+| Позиция и нормаль в вершине | `source/vertex.hpp`, атрибуты location 0 и 2 |
+| Blinn-Phong во фрагментном шейдере | `shaders/scene.frag`: diffuse + specular для каждого типа источника |
+| Камера, свет, ambient и материал в ImGui | `source/application.cpp`, `source/state.cpp` |
+| Доп. 1: два набора дескрипторов | set 0: сцена и два SSBO; set 1: модель и материал |
+| Доп. 2: точечные источники | Динамический массив в SSBO, добавление/удаление, затухание 1/r² |
+| Доп. 3: прожекторы | Динамический массив в SSBO, 1/r² и smoothstep между полууглами |
+| Доп. 4: визуализация | Цветные кубики, белые конусы внутреннего/внешнего угла и направление, отключаемые в UI |
+
+## Освещение и геометрия
+
+У грани параллелепипеда нормаль постоянна, поэтому общие вершины рёбер
+разделены: 36 вершин для 12 треугольников. Нормаль вычисляется как
+`normalize(cross(b-a,c-a))`. В вершинном шейдере используется
+`transpose(inverse(mat3(model)))`, что сохраняет правильность при неравномерном
+масштабе и наклоне. Во фрагментном шейдере нормаль нормализуется повторно.
+Все вычисления света выполняются в мировом пространстве.
+
+Для каждого источника:
+
+```text
+H = normalize(L + V)
+diffuse = albedo * max(dot(N,L), 0)
+specular = specularColor * max(dot(N,H), 0)^shininess
+contribution = (diffuse + specular) * lightColor * intensity * attenuation
+```
+
+Блик вычисляется только на освещённой стороне. Для направленного источника
+`L=-direction`, затухание отсутствует. Для перспективы V направлен от фрагмента
+к камере; для ортографической проекции V постоянен и противоположен взгляду.
+Для точечного источника и прожектора применяется `1/max(r²,0.01)`: ограничение
+действует только ближе 0.1 единицы от центра, устраняя сингулярность.
+У прожектора множитель `smoothstep(cos(outer),cos(inner),dot(-L,direction))`.
+Ambient добавляется один раз и умножается на альбедо.
+
+Кубики и линии визуализации используют отдельный флаг `unlit`: шейдер
+возвращает заданный цвет без расчёта освещения. Они не зависят от ambient,
+позиции камеры, материала или интенсивности окружающих источников.
+Конусы показывают углы и направление; их длина 1.4 единицы является длиной
+визуализации, а не ограничением дальности света. Тени заданием не требуются
+и в этой работе не вычисляются.
+
+## Буферы и синхронизация
+
+`source/uniform.hpp` содержит структуры с выравниванием 16 байт и проверками
+размеров/смещений. Набор сцены: binding 0 — UBO, binding 1 — SSBO точечных
+источников, binding 2 — SSBO прожекторов. Набор модели: binding 0 — UBO
+с матрицей, альбедо, цветом/степенью блика и флагами визуализации.
+
+В GLSL массивы объявлены `lights[]`, фиксированного максимума нет. CPU хранит
+`std::vector`, при добавлении источников буферы увеличиваются. Единственное
+ограничение UI — аппаратный `maxStorageBufferRange`. При пустом массиве
+привязан корректный буфер с нулевым элементом, а число источников в UBO равно 0.
+Обновление, перераспределение и освобождение выполняются после ожидания fence
+предыдущего кадра; память перед отправкой команд сбрасывается через VMA flush.
+
+## Проверки
+
+```sh
+ctest --test-dir build-macos --output-on-failure
+CG_SMOKE_TEST=1 ./build-macos/vulkan-starter-app
+```
+
+Четыре CPU-теста проверяют непрерывность анимации, обработку отказов буфера,
+углы рёбер, нормали, границы/мягкость конуса, пустые и растущие массивы света,
+визуализацию, перенос/поворот камеры и размеры структур GPU.
+
+Автоматический графический прогон рисует 90 кадров и закрывается: удаляет
+все источники, создаёт 20 точечных и 20 прожекторов, проверяет равные углы,
+нулевое направление, неравномерный масштаб и наклон, переключает проекцию,
+скрывает маркеры и восстанавливает исходную сцену.
+
+При необходимости сохранить реальный 90-й кадр GPU в PPM:
+
+```sh
+CG_SMOKE_TEST=1 CG_CAPTURE=/tmp/camera-lighting.ppm ./build-macos/vulkan-starter-app
+```
+
+Захват копирует только swapchain приложения и не снимает содержимое рабочего
+стола. В обычном запуске чтение изображения с GPU не выполняется.
+
+Описание привязки буферов: [Vulkan — Mapping Data to Shaders](https://docs.vulkan.org/guide/latest/mapping_data_to_shaders.html).

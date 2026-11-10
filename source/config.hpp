@@ -1,9 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 namespace config {
-
-// Maximum number of scene objects. Rebuild after changing this value.
-inline constexpr int max_objects = 3;
-static_assert(max_objects > 0, "max_objects must be positive");
-
+inline constexpr std::size_t initial_objects = 2;
 } // namespace config

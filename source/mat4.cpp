@@ -20,10 +20,18 @@ std::array<float,4> transform(const Mat4& m,std::array<float,4> v) {
     return r;
 }
 Mat4 translation(Vec3 t) {
-    auto m=Mat4::identity(); m.at(0,3)=t.x; m.at(1,3)=t.y; m.at(2,3)=t.z; return m;
+    auto m=Mat4::identity();
+    m.at(0,3)=t.x;
+    m.at(1,3)=t.y;
+    m.at(2,3)=t.z;
+    return m;
 }
 Mat4 scaling(Vec3 s) {
-    auto m=Mat4::identity(); m.at(0,0)=s.x; m.at(1,1)=s.y; m.at(2,2)=s.z; return m;
+    auto m=Mat4::identity();
+    m.at(0,0)=s.x;
+    m.at(1,1)=s.y;
+    m.at(2,2)=s.z;
+    return m;
 }
 Mat4 rotation(Vec3 d) {
     float x=radians(d.x),y=radians(d.y),z=radians(d.z);
@@ -64,14 +72,16 @@ Mat4 look_at(Vec3 eye,Vec3 target) {
 }
 Mat4 perspective(float fov,float aspect,float n,float f) {
     if(fov<=0||fov>=180||aspect<=0||n<=0||f<=n)throw std::invalid_argument("Invalid perspective");
-    float cot=1/std::tan(radians(fov)/2); Mat4 m;
+    float cot=1/std::tan(radians(fov)/2);
+    Mat4 m;
     m.at(0,0)=cot/aspect; m.at(1,1)=-cot;
     m.at(2,2)=f/(n-f); m.at(2,3)=n*f/(n-f); m.at(3,2)=-1;
     return m; // Vulkan: Y down, depth in [0,1].
 }
 Mat4 orthographic(float height,float aspect,float n,float f) {
     if(height<=0||aspect<=0||n<=0||f<=n)throw std::invalid_argument("Invalid orthographic projection");
-    auto m=Mat4::identity(); m.at(0,0)=2/(height*aspect); m.at(1,1)=-2/height;
+    auto m=Mat4::identity();
+    m.at(0,0)=2/(height*aspect); m.at(1,1)=-2/height;
     m.at(2,2)=1/(n-f); m.at(2,3)=n/(n-f); return m;
 }
 

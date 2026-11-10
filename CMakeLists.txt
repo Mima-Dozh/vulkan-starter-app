@@ -12,6 +12,7 @@ add_executable(${PROJECT_NAME}
     source/mat4.cpp
     source/vertex.cpp
     source/state.cpp
+    source/lighting.cpp
     source/buffer.cpp
 )
 
@@ -131,4 +132,12 @@ if(BUILD_TESTING)
     target_include_directories(edge_angle_test PRIVATE source)
     target_compile_features(edge_angle_test PRIVATE cxx_std_20)
     add_test(NAME edge_angle COMMAND edge_angle_test)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(lighting_test tests/lighting.cpp source/lighting.cpp source/vertex.cpp
+        source/state.cpp source/mat4.cpp source/vec3.cpp)
+    target_include_directories(lighting_test PRIVATE source)
+    target_compile_features(lighting_test PRIVATE cxx_std_20)
+    add_test(NAME lighting COMMAND lighting_test)
 endif()
