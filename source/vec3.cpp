@@ -4,16 +4,31 @@
 
 namespace scene {
 
-Vec3 operator+(Vec3 a,Vec3 b) { return {a.x+b.x,a.y+b.y,a.z+b.z}; }
-Vec3 operator-(Vec3 a,Vec3 b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
-Vec3 operator*(Vec3 a,float s) { return {a.x*s,a.y*s,a.z*s}; }
-float dot(Vec3 a,Vec3 b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
-Vec3 cross(Vec3 a,Vec3 b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x}; }
-Vec3 normalized(Vec3 a) {
-    float n=std::sqrt(dot(a,a));
-    if(n<1e-7f) throw std::invalid_argument("Zero vector");
-    return a*(1/n);
+float degrees_to_radians(float degrees) {
+    return degrees * std::acos(-1.0f) / 180;
 }
 
+Vec3 operator+(Vec3 left, Vec3 right) {
+    return {left.x + right.x, left.y + right.y, left.z + right.z};
+}
+Vec3 operator-(Vec3 left, Vec3 right) {
+    return {left.x - right.x, left.y - right.y, left.z - right.z};
+}
+Vec3 operator*(Vec3 left, float scalar) {
+    return {left.x * scalar, left.y * scalar, left.z * scalar};
+}
+float dot(Vec3 left, Vec3 right) {
+    return left.x * right.x + left.y * right.y + left.z * right.z;
+}
+Vec3 cross(Vec3 left, Vec3 right) {
+    return {left.y * right.z - left.z * right.y, left.z * right.x - left.x * right.z,
+            left.x * right.y - left.y * right.x};
+}
+Vec3 normalize_vector(Vec3 left) {
+    float length = std::sqrt(dot(left, left));
+    if (length < 1e-7f)
+        throw std::invalid_argument("Zero vector");
+    return left * (1 / length);
+}
 
 } // namespace scene

@@ -1,15 +1,18 @@
 #pragma once
 
-
 namespace scene {
 
-struct Vec3 { float x,y,z; };
+float degrees_to_radians(float degrees);
 
-Vec3 operator+(Vec3 a,Vec3 b);
-Vec3 operator-(Vec3 a,Vec3 b);
-Vec3 operator*(Vec3 a,float s);
-float dot(Vec3 a,Vec3 b);
-Vec3 cross(Vec3 a,Vec3 b);
-Vec3 normalized(Vec3 a);
+struct Vec3 {
+    float x, y, z;
+};
+
+Vec3 operator+(Vec3 left, Vec3 right);
+Vec3 operator-(Vec3 left, Vec3 right);
+Vec3 operator*(Vec3 left, float scalar);
+float dot(Vec3 left, Vec3 right);
+Vec3 cross(Vec3 left, Vec3 right);
+Vec3 normalize_vector(Vec3 left);
 
 } // namespace scene

@@ -1,22 +1,35 @@
 #pragma once
-#include "mat4.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 namespace application {
-using Float4=std::array<float,4>;
+struct TexturePushConstants {
+    float time = 0;
+    float scale = 1;
+    std::uint32_t animated = 0;
+    float padding = 0;
+};
+static_assert(sizeof(TexturePushConstants) == 16);
+using Float4 = std::array<float, 4>;
 struct alignas(16) SceneUniform {
-    scene::Mat4 view_projection;
-    Float4 camera,view_direction,ambient,direction,directional_color;
-    std::array<std::uint32_t,4> counts;
+    Float4 camera_target_distance, camera_angles_projection, projection_parameters;
+    Float4 clip_animation, animation_parameters;
+    Float4 ambient, direction, directional_color;
+    std::array<std::uint32_t, 4> counts;
 };
-struct alignas(16) Uniform {
-    scene::Mat4 model;
-    Float4 tint,specular,options;
+struct alignas(16) ObjectUniform {
+    Float4 position_phase{}, rotation{}, scale{1, 1, 1, 0}, slope{90, 90, 90, 0};
+    Float4 tint{1, 1, 1, 1}, specular{1, 1, 1, 64}, options{};
 };
-struct alignas(16) PointUniform { Float4 position,color; };
-struct alignas(16) SpotUniform { Float4 position,color,direction,angles; };
-static_assert(sizeof(SceneUniform)==160 && offsetof(SceneUniform,counts)==144);
-static_assert(sizeof(Uniform)==112 && offsetof(Uniform,specular)==80 && offsetof(Uniform,options)==96);
-static_assert(sizeof(PointUniform)==32 && sizeof(SpotUniform)==64);
-}
+struct alignas(16) PointLightUniform {
+    Float4 position, color;
+};
+struct alignas(16) SpotLightUniform {
+    Float4 position, color, direction, angles, rotation;
+};
+static_assert(sizeof(SceneUniform) == 144 && offsetof(SceneUniform, counts) == 128);
+static_assert(sizeof(ObjectUniform) == 112 && offsetof(ObjectUniform, specular) == 80 &&
+              offsetof(ObjectUniform, options) == 96);
+static_assert(sizeof(SpotLightUniform) == 80 && offsetof(SpotLightUniform, rotation) == 64);
+static_assert(sizeof(PointLightUniform) == 32);
+} // namespace application

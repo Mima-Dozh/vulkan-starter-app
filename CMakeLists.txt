@@ -8,12 +8,15 @@ add_executable(${PROJECT_NAME}
     source/main.cpp
     source/graphics_internal.cpp
     source/application.cpp
+    source/renderer.cpp
     source/vec3.cpp
-    source/mat4.cpp
     source/vertex.cpp
     source/state.cpp
-    source/lighting.cpp
     source/buffer.cpp
+    source/material.cpp
+    source/gpu_resources.cpp
+    source/gpu_upload.cpp
+    source/texture.cpp
 )
 
 if(LINUX)
@@ -80,6 +83,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	GPUOpen::VulkanMemoryAllocator
 )
 
+target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE third_party/stb)
 target_include_directories(${PROJECT_NAME} PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_sources(${PROJECT_NAME} PRIVATE
 	${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
@@ -97,12 +101,20 @@ set(SHADER_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(SHADER_BINARIES)
 foreach(SHADER scene.vert scene.frag)
     set(SHADER_BINARY "${SHADER_DIRECTORY}/${SHADER}.spv")
+    set(SHADER_INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/shaders/uniforms.glsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/transforms.glsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/light_sources.glsl")
+    if(SHADER STREQUAL "scene.frag")
+        list(APPEND SHADER_INCLUDES
+            "${CMAKE_CURRENT_SOURCE_DIR}/shaders/material.glsl"
+            "${CMAKE_CURRENT_SOURCE_DIR}/shaders/lighting.glsl")
+    endif()
     add_custom_command(
         OUTPUT "${SHADER_BINARY}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${SHADER_DIRECTORY}"
         COMMAND "${GLSLC_EXECUTABLE}" --target-env=vulkan1.1
                 "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}" -o "${SHADER_BINARY}"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}" ${SHADER_INCLUDES}
         COMMENT "Compiling ${SHADER}"
         VERBATIM
     )
@@ -110,14 +122,14 @@ foreach(SHADER scene.vert scene.frag)
 endforeach()
 add_custom_target(shaders DEPENDS ${SHADER_BINARIES})
 add_dependencies(${PROJECT_NAME} shaders)
-target_compile_definitions(${PROJECT_NAME} PRIVATE CG_SHADER_DIR="${SHADER_DIRECTORY}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE CG_SHADER_DIR="${SHADER_DIRECTORY}" CG_TEXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/textures")
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(animation_continuity_test
         tests/animation_continuity.cpp
         source/state.cpp
-        source/mat4.cpp
+        tests/support/state_reference.cpp
         source/vec3.cpp
     )
     target_include_directories(animation_continuity_test PRIVATE source)
@@ -128,16 +140,39 @@ if(BUILD_TESTING)
     target_compile_features(buffer_failure_test PRIVATE cxx_std_20)
     target_link_libraries(buffer_failure_test PRIVATE Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator)
     add_test(NAME buffer_failure COMMAND buffer_failure_test)
-    add_executable(edge_angle_test tests/edge_angle.cpp source/state.cpp source/mat4.cpp source/vec3.cpp)
+    add_executable(edge_angle_test tests/edge_angle.cpp source/state.cpp tests/support/state_reference.cpp source/vec3.cpp)
     target_include_directories(edge_angle_test PRIVATE source)
     target_compile_features(edge_angle_test PRIVATE cxx_std_20)
     add_test(NAME edge_angle COMMAND edge_angle_test)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(lighting_test tests/lighting.cpp source/lighting.cpp source/vertex.cpp
-        source/state.cpp source/mat4.cpp source/vec3.cpp)
+    add_executable(lighting_test tests/lighting.cpp tests/support/lighting_reference.cpp source/vertex.cpp
+        source/state.cpp tests/support/state_reference.cpp source/vec3.cpp)
     target_include_directories(lighting_test PRIVATE source)
     target_compile_features(lighting_test PRIVATE cxx_std_20)
     add_test(NAME lighting COMMAND lighting_test)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(texture_mapping_test tests/texture_mapping.cpp source/vertex.cpp source/vec3.cpp)
+    target_include_directories(texture_mapping_test PRIVATE source)
+    target_include_directories(texture_mapping_test SYSTEM PRIVATE third_party/stb)
+    target_compile_features(texture_mapping_test PRIVATE cxx_std_20)
+    target_compile_definitions(texture_mapping_test PRIVATE CG_TEXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/textures")
+    add_test(NAME texture_mapping COMMAND texture_mapping_test)
+
+    # Opt-in GPU integration test requires a graphical session and a Vulkan device.
+    option(CG_BUILD_RENDER_TEST "Build the Vulkan rendering integration test" OFF)
+    if(CG_BUILD_RENDER_TEST)
+        get_target_property(RENDER_SOURCES ${PROJECT_NAME} SOURCES)
+        list(REMOVE_ITEM RENDER_SOURCES source/main.cpp source/application.cpp source/renderer.cpp)
+        add_executable(render_smoke_test tests/render_smoke.cpp ${RENDER_SOURCES})
+        target_include_directories(render_smoke_test PRIVATE source ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+        target_include_directories(render_smoke_test SYSTEM PRIVATE third_party/stb)
+        target_compile_features(render_smoke_test PRIVATE cxx_std_20)
+        target_compile_definitions(render_smoke_test PRIVATE CG_SHADER_DIR="${SHADER_DIRECTORY}" CG_TEXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/textures")
+        target_link_libraries(render_smoke_test PRIVATE glfw Vulkan::Vulkan vk-bootstrap::vk-bootstrap GPUOpen::VulkanMemoryAllocator)
+        add_dependencies(render_smoke_test shaders)
+    endif()
 endif()

@@ -5,9 +5,14 @@
 
 namespace application {
 
-struct Buffer { VkBuffer handle{}; VmaAllocation allocation{}; void* mapped{}; };
+struct Buffer {
+    VkBuffer handle{};
+    VmaAllocation allocation{};
+    void* mapped{};
+};
 
-Buffer create_buffer(VmaAllocator allocator,VkDeviceSize size,VkBufferUsageFlags usage,const void* data=nullptr);
-void destroy(VmaAllocator allocator,Buffer& buffer);
+Buffer create_host_visible_buffer(VmaAllocator allocator, VkDeviceSize size,
+                                  VkBufferUsageFlags usage, const void* data = nullptr);
+void destroy(VmaAllocator allocator, Buffer& buffer);
 
 } // namespace application
