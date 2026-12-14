@@ -1,6 +1,7 @@
 // Separate GPU integration harness: production main.cpp stays unchanged.
 #include "../source/application.cpp"
 #include "../source/renderer.cpp"
+#include "shadow_capture.hpp"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <backends/imgui_impl_glfw.h>
@@ -10,7 +11,7 @@ int main() {
         return 1;
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    auto* window = glfwCreateWindow(960, 640, "Lab 3 GPU test", nullptr, nullptr);
+    auto* window = glfwCreateWindow(960, 640, "Lab 4 GPU test", nullptr, nullptr);
     if (!window) {
         glfwTerminate();
         return 1;
@@ -35,6 +36,7 @@ int main() {
                         "geometry not device-local");
                 require(!buffer->mapped, "geometry unexpectedly CPU-mapped");
             }
+            shadow_test::run();
             for (int frame = 0; frame < 100; ++frame) {
                 auto& state = application::state;
                 if (frame == 10)

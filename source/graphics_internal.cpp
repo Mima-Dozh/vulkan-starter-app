@@ -440,7 +440,11 @@ bool initialize(GLFWwindow* const window) {
 
     vkb::PhysicalDeviceSelector pds(vkb_instance, vk_surface);
 
-    pds.set_minimum_version(1, 2);
+    VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamic_rendering{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR};
+    dynamic_rendering.dynamicRendering = VK_TRUE;
+    pds.set_minimum_version(1, 2)
+        .add_required_extension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME)
+        .add_required_extension_features(dynamic_rendering);
     auto pds_result =
         pds.prefer_gpu_device_type(vkb::PreferredDeviceType::discrete).require_present().select();
     if (!pds_result) {

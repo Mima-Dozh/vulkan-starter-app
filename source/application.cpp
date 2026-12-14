@@ -19,6 +19,18 @@ void edit_vec3(const char* label, scene::Vec3& vector, float step, float low, fl
     if (ImGui::DragFloat3(label, values, step, low, high, "%.2f", ImGuiSliderFlags_AlwaysClamp))
         vector = {values[0], values[1], values[2]};
 }
+void draw_shadow_controls() {
+    if (!ImGui::CollapsingHeader("05  Shadows", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    ImGui::Checkbox("Sun shadows", &state.sun_shadows);
+    ImGui::Checkbox("First spotlight shadows", &state.spot_shadows);
+    if (state.lighting.spots.empty()) ImGui::TextDisabled("Add a spotlight in Lighting.");
+    ImGui::Checkbox("Smooth edges (3x3 PCF)", &state.shadow_pcf);
+    ImGui::SliderFloat("Sun coverage", &state.shadow_area, 4, 40, "%.1f units", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::TextDisabled("Coverage: %.1f x %.1f (%.1f square units)", state.shadow_area, state.shadow_area, state.shadow_area * state.shadow_area);
+    ImGui::SliderFloat("Depth bias", &state.shadow_bias, 0, 8, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SliderFloat("Slope bias", &state.shadow_slope_bias, 0, 8, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::TextDisabled("2048 x 2048 depth maps / sun + spotlight");
+}
 void draw_camera_controls() {
     if (!ImGui::CollapsingHeader("01  Camera"))
         return;
@@ -254,7 +266,7 @@ void update(double time) {
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings);
     ImGui::TextColored({0.38f, 0.82f, 0.91f, 1}, "COMPUTER GRAPHICS / LAB 04");
-    ImGui::Text("TEXTURE MAPPING");
+    ImGui::Text("SHADOW MAPPING");
     ImGui::TextDisabled("Variant 03  /  Vulkan");
     ImGui::PushItemWidth(-100);
 
@@ -262,6 +274,7 @@ void update(double time) {
     draw_objects_controls();
     draw_animation_controls();
     draw_lighting_controls();
+    draw_shadow_controls();
     if (ImGui::Button("Reset scene"))
         state = scene::State{};
     ImGui::PopItemWidth();

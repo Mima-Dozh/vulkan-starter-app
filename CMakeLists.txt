@@ -16,6 +16,7 @@ add_executable(${PROJECT_NAME}
     source/material.cpp
     source/gpu_resources.cpp
     source/gpu_upload.cpp
+    source/shadow.cpp
     source/texture.cpp
 )
 
@@ -99,11 +100,13 @@ target_sources(${PROJECT_NAME} PRIVATE
 find_program(GLSLC_EXECUTABLE NAMES glslc HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
 set(SHADER_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(SHADER_BINARIES)
-foreach(SHADER scene.vert scene.frag)
+foreach(SHADER scene.vert scene.frag shadow.vert)
     set(SHADER_BINARY "${SHADER_DIRECTORY}/${SHADER}.spv")
     set(SHADER_INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/shaders/uniforms.glsl"
         "${CMAKE_CURRENT_SOURCE_DIR}/shaders/transforms.glsl"
-        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/light_sources.glsl")
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/light_sources.glsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/shadow_transforms.glsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/shadows.glsl")
     if(SHADER STREQUAL "scene.frag")
         list(APPEND SHADER_INCLUDES
             "${CMAKE_CURRENT_SOURCE_DIR}/shaders/material.glsl"

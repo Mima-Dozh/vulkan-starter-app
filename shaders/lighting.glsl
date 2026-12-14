@@ -2,6 +2,7 @@
 #define CG_LIGHTING_GLSL
 
 #include "light_sources.glsl"
+#include "shadows.glsl"
 
 vec3 normalizeSafely(vec3 vector) { return vector*inversesqrt(max(dot(vector,vector),1e-12)); }
 vec3 calculateBlinnPhong(MaterialSample material, vec3 surfaceNormal, vec3 directionToCamera, vec3 directionToLight, vec3 radiance) {
@@ -30,11 +31,11 @@ vec3 calculateLighting(MaterialSample material) {
     vec3 surfaceNormal=normalizeSafely(worldNormal);
     vec3 directionToCamera=scene.cameraAnglesProjection.w>0.5 ? -cameraViewDirection : normalizeSafely(cameraWorldPosition-worldPosition);
     vec3 result=material.albedo*scene.ambient.rgb*scene.ambient.w;
-    result+=calculateBlinnPhong(material,surfaceNormal,directionToCamera,-normalizeLightDirection(scene.direction.xyz),scene.directionalColor.rgb*scene.directionalColor.w);
+    result+=sunVisibility()*calculateBlinnPhong(material,surfaceNormal,directionToCamera,-normalizeLightDirection(scene.direction.xyz),scene.directionalColor.rgb*scene.directionalColor.w);
     for(uint i=0;i<scene.counts.x;++i)
         result+=calculatePointLight(points.lights[i],material,surfaceNormal,directionToCamera);
     for(uint i=0;i<scene.counts.y;++i)
-        result+=calculateSpotLight(spots.lights[i],material,surfaceNormal,directionToCamera);
+        result+=spotlightVisibility(i)*calculateSpotLight(spots.lights[i],material,surfaceNormal,directionToCamera);
     return result;
 }
 

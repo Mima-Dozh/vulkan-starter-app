@@ -21,6 +21,10 @@ struct State {
     Vec3 camera_target{0, 0, 0};
     float roll = 0;
     Lighting lighting;
+    bool sun_shadows = true, spot_shadows = true, shadow_pcf = true;
+    float shadow_area = 16, shadow_distance = 25, shadow_far = 60;
+    float shadow_bias = 1.25f, shadow_slope_bias = 1.75f;
+    Vec3 shadow_center{0, 0, 0};
     State();
     void add_object();
     void remove_selected_object();

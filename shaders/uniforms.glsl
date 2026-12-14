@@ -8,6 +8,7 @@ layout(set=0,binding=0,std140) uniform SceneUniform {
     vec4 animationParameters; // radius, height, vertical frequency
     vec4 ambient, direction, directionalColor;
     uvec4 counts;
+    vec4 shadowParameters, shadowCenter, shadowOptions;
 } scene;
 layout(set=1,binding=0,std140) uniform ObjectUniform {
     vec4 positionPhase; // xyz position, w animation phase
